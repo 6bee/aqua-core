@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add .NET 11.0 framework target
 - Add _Aqua.MessagePack_ project with full MessagePack serialization support (scalar codec, value formatter, aqua type formatters)
 - Add _Aqua.Protobuf_ project with full Protobuf serialization support (scalar codec, packed array serializer, value mapper, aqua.proto schema)
 - Add `Aqua.Dynamic.TypeSafety` static helper with `TypeSafety.AllowAny` (no-op `ITypeSafetyChecker`) and `TypeSafety.AllowList(...)` (opt-in allow-list checker backed by its own type set, throwing `TypeSafetyException`) in reference to [OWASP A8:2017-Insecure Deserialization][CWE-502]
@@ -28,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Remove .NET 8.0 framework target
 - Remove project _Aqua.protobuf-net_ (fully replaced by new _Aqua.Protobuf_ project)
 - Remove `KnownTypesRegistry` from `Aqua.Newtonsoft.Json` (consolidated into `Aqua.KnownTypesRegistry`)
 - Remove abstract types `Aqua.TypeSystem.MemberInfo` and `Aqua.TypeSystem.MethodBaseInfo` from `KnownTypesRegistry` default types (they cannot be concrete deserialization targets)

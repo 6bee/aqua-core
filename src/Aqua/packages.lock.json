@@ -297,7 +297,7 @@
         "contentHash": "ES2UAKbqf2VlwjGDGDj3kosrDEJ9BtEQ45MBmNKZ72wXgGsyyuv+FDORkunOYfWgf14PVbSFzLwaOeBgyXZwTg=="
       }
     },
-    "net8.0": {
+    "net11.0": {
       "aqua.tool.Validation": {
         "type": "Direct",
         "requested": "[4.0.0, )",

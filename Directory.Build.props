@@ -34,7 +34,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <LangVersion Condition=" '$(LangVersion)' == '' ">14.0</LangVersion>
+    <LangVersion Condition=" '$(LangVersion)' == '' ">15.0</LangVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <GenerateDocumentationFile Condition=" '$(GenerateDocumentationFile)' == '' ">true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
