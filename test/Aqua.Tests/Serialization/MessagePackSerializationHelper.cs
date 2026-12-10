@@ -2,15 +2,15 @@
 
 namespace Aqua.Tests.Serialization;
 
+using Aqua.MessagePack;
 using global::MessagePack;
 
 public static class MessagePackSerializationHelper
 {
     public static T Clone<T>(this T graph)
     {
-        var options = MessagePackSerializerOptions.Standard
-            .ConfigureAqua()
-            .WithPreserveReferences();
+        var options = MessagePackSerializerOptions.Default
+            .ConfigureAqua(ReferenceHandler.Preserve);
         var data = MessagePackSerializer.Serialize(graph, options);
         var copy = MessagePackSerializer.Deserialize<T>(data, options);
         return copy;

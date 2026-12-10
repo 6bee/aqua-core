@@ -194,7 +194,7 @@ public sealed class When_packing_and_unpacking_primitive_arrays
     [Fact]
     public void Should_throw_on_unpack_null_element_type()
     {
-        Should.Throw<ArgumentNullException>(() => PackedArraySerializer.Unpack(Array.Empty<byte>(), null!));
+        Should.Throw<ArgumentNullException>(() => PackedArraySerializer.Unpack([], null!));
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public sealed class When_packing_and_unpacking_primitive_arrays
     [Fact]
     public void Should_throw_on_unpack_ineligible_element_type()
     {
-        Should.Throw<ArgumentException>(() => PackedArraySerializer.Unpack(Array.Empty<byte>(), typeof(decimal)));
+        Should.Throw<ArgumentException>(() => PackedArraySerializer.Unpack([], typeof(decimal)));
     }
 
     [Theory]

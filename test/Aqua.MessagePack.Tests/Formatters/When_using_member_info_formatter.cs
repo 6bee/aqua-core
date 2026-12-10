@@ -2,10 +2,7 @@
 
 namespace Aqua.MessagePack.Tests.Formatters;
 
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
-using global::MessagePack;
-using System.Buffers;
 
 public class When_using_member_info_formatter
 {
@@ -19,13 +16,13 @@ public class When_using_member_info_formatter
     }
 
     [Fact]
-    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(MemberInfoFormatter.Instance, default(MemberInfo)).ShouldBeNull();
+    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(default(MemberInfo)).ShouldBeNull();
 
     [Theory]
     [MemberData(nameof(Members))]
     public void Supported_member_kind_should_round_trip(MemberInfo value)
     {
-        var result = FormatterTestHelper.RoundTrip(MemberInfoFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip(value);
 
         result.GetType().ShouldBe(value.GetType());
         result.Name.ShouldBe(value.Name);
@@ -34,23 +31,27 @@ public class When_using_member_info_formatter
     [Fact]
     public void Unknown_member_kind_should_throw()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
-        writer.WriteArrayHeader(1);
-        writer.Write((byte)255);
-        writer.Flush();
+        byte[] data;
+        using (var writer = new MessagePackWriter())
+        {
+            writer.WriteArrayHeader(1);
+            writer.WriteByte(255);
+            data = writer.ToArray();
+        }
 
-        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode(MemberInfoFormatter.Instance, buffer.WrittenSpan.ToArray()));
+        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode<MemberInfo>(data));
     }
 
     [Fact]
     public void Empty_array_should_throw()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
-        writer.WriteArrayHeader(0);
-        writer.Flush();
+        byte[] data;
+        using (var writer = new MessagePackWriter())
+        {
+            writer.WriteArrayHeader(0);
+            data = writer.ToArray();
+        }
 
-        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode(MemberInfoFormatter.Instance, buffer.WrittenSpan.ToArray()));
+        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode<MemberInfo>(data));
     }
 }

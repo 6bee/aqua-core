@@ -3,17 +3,16 @@
 namespace Aqua.MessagePack.Tests.Formatters;
 
 using Aqua.Dynamic;
-using Aqua.MessagePack.Formatters;
 
 public class When_using_property_formatter
 {
     [Fact]
-    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(PropertyFormatter.Instance, default(Property)).ShouldBeNull();
+    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(default(Property)).ShouldBeNull();
 
     [Fact]
     public void Name_and_value_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(PropertyFormatter.Instance, new Property("Count", 42));
+        var result = FormatterTestHelper.RoundTrip(new Property("Count", 42));
 
         result.Name.ShouldBe("Count");
         result.Value.ShouldBe(42);

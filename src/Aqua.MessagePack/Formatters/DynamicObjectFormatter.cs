@@ -6,46 +6,138 @@ namespace Aqua.MessagePack.Formatters;
 /// MessagePack formatter for <see cref="DynamicObject"/>.
 /// </summary>
 /// <remarks>
-/// Encodes as a fixed-length array <c>[Type, Properties]</c> matching the declared
-/// <c>[DataMember]</c> order. A <see langword="null"/> <see cref="DynamicObject.Properties"/>
-/// (i.e. <see cref="DynamicObject.IsNull"/>) is preserved by writing <c>nil</c> for the
-/// properties slot.
+/// Encodes as a fixed-length array <c>[Type, Properties]</c>. A <see langword="null"/>
+/// <see cref="DynamicObject.Properties"/> (i.e. <see cref="DynamicObject.IsNull"/>) is preserved
+/// by writing <c>nil</c> for the properties slot.
+/// <para>
+/// Obtain instances through the resolver (via <see cref="AquaFormatterFactory"/>); the resolver
+/// calls <see cref="Initialize"/> before first use.
+/// </para>
 /// </remarks>
-public sealed class DynamicObjectFormatter : IMessagePackFormatter<DynamicObject?>
+public sealed partial class DynamicObjectFormatter<TWriteBuffer, TReadBuffer>(ReferenceHandler mode)
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, DynamicObject?>
 {
-    /// <summary>
-    /// Gets the singleton instance of the <see cref="DynamicObjectFormatter"/>.
-    /// </summary>
-    public static readonly DynamicObjectFormatter Instance = new();
-
     private const int FieldCount = 2;
 
-    /// <inheritdoc/>
-    public void Serialize(ref MessagePackWriter writer, DynamicObject? value, MessagePackSerializerOptions options)
-    {
-        writer.SerializeReferenceValue(FieldCount, value, options, SerializeMembers);
+    private readonly ReferenceHandler _mode = mode;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, TypeInfo?> _typeFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, PropertySet?> _propertiesFormatter = null!;
 
-        static void SerializeMembers(ref MessagePackWriter writer, DynamicObject value, MessagePackSerializerOptions options)
+    /// <inheritdoc/>
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+        _typeFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, TypeInfo?>();
+        _propertiesFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, PropertySet?>();
+    }
+
+    /// <inheritdoc/>
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, DynamicObject? value)
+    {
+        if (value is null)
         {
-            TypeInfoFormatter.Instance.Serialize(ref writer, value.Type, options);
-            PropertySetFormatter.Instance.Serialize(ref writer, value.Properties, options);
+            buffer.WriteNil();
+            return;
+        }
+
+        if (_mode is ReferenceHandler.Preserve)
+        {
+            if (state.TrackCircularReference(value, out var id))
+            {
+                SourceGeneratorHelper.WriteCircularReferenceBackReference(ref buffer, id);
+                return;
+            }
+
+            state.Enter();
+            buffer.WriteArrayHeader(2);
+            buffer.WriteInt32(unchecked((int)id));
+            SerializeMembers(ref buffer, ref state, value);
+            state.Exit();
+            return;
+        }
+
+        if (_mode is ReferenceHandler.IgnoreCycles)
+        {
+            using var scope = PathReferenceTracker.Enter(value, out var isBackEdge);
+            if (isBackEdge)
+            {
+                buffer.WriteNil();
+            }
+            else
+            {
+                SerializeMembers(ref buffer, ref state, value);
+            }
+
+            return;
+        }
+
+        SerializeMembers(ref buffer, ref state, value);
+
+        void SerializeMembers(ref TWriteBuffer buffer, ref SerializeState state, DynamicObject value)
+        {
+            state.Enter();
+            buffer.WriteArrayHeader(FieldCount);
+            _typeFormatter.Serialize(ref buffer, ref state, value.Type);
+            _propertiesFormatter.Serialize(ref buffer, ref state, value.Properties);
+            state.Exit();
         }
     }
 
     /// <inheritdoc/>
-    public DynamicObject? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref DynamicObject? value)
     {
-        return reader.DeserializeReferenceValue<DynamicObject>(options, DeserializeMembers);
-
-        static void DeserializeMembers(ref MessagePackReader reader, uint fieldCount, DynamicObject value, MessagePackSerializerOptions options)
+        if (buffer.TryReadNil())
         {
-            value.Type = fieldCount > 0 ? TypeInfoFormatter.Instance.Deserialize(ref reader, options) : null;
-            value.Properties = fieldCount > 1 ? PropertySetFormatter.Instance.Deserialize(ref reader, options) : null;
+            value = null;
+            return;
+        }
 
-            for (var i = FieldCount; i < fieldCount; i++)
+        if (_mode is ReferenceHandler.Preserve)
+        {
+            if (SourceGeneratorHelper.TryReadCircularReferenceBackReference(ref buffer, out var backReferenceId))
             {
-                reader.Skip();
+                value = state.ResolveCircularReference<DynamicObject>(backReferenceId);
+                return;
             }
+
+            state.Enter();
+            buffer.ReadArrayHeader(ref state);
+            var id = unchecked((uint)buffer.ReadInt32());
+            value = new DynamicObject();
+            state.RegisterCircularReference(id, value);
+            DeserializeMembers(ref buffer, ref state, value);
+            state.Exit();
+            return;
+        }
+
+        value = new DynamicObject();
+        DeserializeMembers(ref buffer, ref state, value);
+
+        void DeserializeMembers(ref TReadBuffer buffer, ref DeserializeState state, DynamicObject value)
+        {
+            state.Enter();
+            var count = buffer.ReadArrayHeader(ref state);
+
+            TypeInfo? type = null;
+            if (count > 0)
+            {
+                _typeFormatter.Deserialize(ref buffer, ref state, ref type);
+            }
+
+            PropertySet? properties = null;
+            if (count > 1)
+            {
+                _propertiesFormatter.Deserialize(ref buffer, ref state, ref properties);
+            }
+
+            for (var i = FieldCount; i < count; i++)
+            {
+                buffer.Skip();
+            }
+
+            state.Exit();
+
+            value.Type = type;
+            value.Properties = properties;
         }
     }
 }

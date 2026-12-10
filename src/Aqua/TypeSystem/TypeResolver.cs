@@ -55,7 +55,7 @@ public class TypeResolver : ITypeResolver
         }
 
         var cacheKey = Enumerable.Repeat(type.FullName, 1)
-            .Concat(type.Properties?.Select(p => p.Name) ?? Enumerable.Empty<string>())
+            .Concat(type.Properties?.Select(p => p.Name) ?? [])
             .StringJoin(" ");
 
         var resolvedType = _typeCache.GetOrCreate(cacheKey, _ => ResolveTypeInternal(type));

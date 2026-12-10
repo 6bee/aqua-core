@@ -6,6 +6,9 @@
     <PackageId>aqua-core-messagepack</PackageId>
     <PackageTags>aqua-core;messagepack;msgpack;binary;serialization</PackageTags>
     <Description>Provides MessagePack serialization for Aqua types.</Description>
+    <!-- MsgPack104: formatters are registered via AquaFormatterFactory, so the source generator does not
+         emit a resolver for every type; the warning is informational, not an error. -->
+    <NoWarn>$(NoWarn);MsgPack104</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

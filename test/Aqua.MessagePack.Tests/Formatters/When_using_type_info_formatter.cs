@@ -2,23 +2,20 @@
 
 namespace Aqua.MessagePack.Tests.Formatters;
 
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
-using global::MessagePack;
-using System.Buffers;
 
 public class When_using_type_info_formatter
 {
     [Fact]
     public void Null_should_round_trip()
     {
-        FormatterTestHelper.RoundTrip(TypeInfoFormatter.Instance, default(TypeInfo)).ShouldBeNull();
+        FormatterTestHelper.RoundTrip(default(TypeInfo)).ShouldBeNull();
     }
 
     [Fact]
     public void Minimal_type_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(TypeInfoFormatter.Instance, new TypeInfo { Name = "Item" });
+        var result = FormatterTestHelper.RoundTrip(new TypeInfo { Name = "Item" });
 
         result.Name.ShouldBe("Item");
         result.Namespace.ShouldBeNull();
@@ -41,9 +38,9 @@ public class When_using_type_info_formatter
             Properties = [new PropertyInfo("Name", propertyType, declaringType) { IsStatic = false }],
         };
 
-        var result = FormatterTestHelper.RoundTrip(TypeInfoFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip(value);
 
-        result.Name.ShouldBe("Inner");
+                result.Name.ShouldBe("Inner");
         result.Namespace.ShouldBe("Example");
         result.DeclaringType.Name.ShouldBe("Outer");
         result.GenericArguments.Single().Name.ShouldBe("Int32");
@@ -60,7 +57,7 @@ public class When_using_type_info_formatter
         var value = new TypeInfo { Name = "Root", DeclaringType = shared, GenericArguments = [shared] };
         var options = FormatterTestHelper.Options(ReferenceHandler.Preserve);
 
-        var result = FormatterTestHelper.RoundTrip(TypeInfoFormatter.Instance, value, options);
+        var result = FormatterTestHelper.RoundTrip(value, options);
 
         result.DeclaringType.ShouldBeSameAs(result.GenericArguments.Single());
     }
@@ -68,14 +65,12 @@ public class When_using_type_info_formatter
     [Fact]
     public void Truncated_field_array_should_default_missing_members()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
+        using var writer = new MessagePackWriter();
         writer.WriteArrayHeader(2);
-        writer.Write(0);
-        writer.Write("Item");
-        writer.Flush();
+        writer.WriteString("Item");
+        writer.WriteNil();
 
-        var result = FormatterTestHelper.Decode(TypeInfoFormatter.Instance, buffer.WrittenSpan.ToArray());
+        var result = FormatterTestHelper.Decode<TypeInfo>(writer.ToArray());
 
         result.Name.ShouldBe("Item");
         result.Namespace.ShouldBeNull();
@@ -85,21 +80,19 @@ public class When_using_type_info_formatter
     [Fact]
     public void Extra_fields_should_be_skipped()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
+        using var writer = new MessagePackWriter();
         writer.WriteArrayHeader(9);
-        writer.Write(0);
-        writer.Write("Item");
+        writer.WriteString("Item");
         writer.WriteNil();
         writer.WriteNil();
         writer.WriteNil();
-        writer.Write(false);
-        writer.Write(false);
+        writer.WriteBoolean(false);
+        writer.WriteBoolean(false);
         writer.WriteNil();
-        writer.Write("ignored");
-        writer.Flush();
+        writer.WriteNil();
+        writer.WriteString("ignored");
 
-        var result = FormatterTestHelper.Decode(TypeInfoFormatter.Instance, buffer.WrittenSpan.ToArray());
+        var result = FormatterTestHelper.Decode<TypeInfo>(writer.ToArray());
 
         result.Name.ShouldBe("Item");
     }

@@ -2,18 +2,17 @@
 
 namespace Aqua.MessagePack.Tests.Formatters;
 
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
 
 public class When_using_method_info_formatter
 {
     [Fact]
-    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(MethodInfoFormatter.Instance, default(MethodInfo)).ShouldBeNull();
+    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(default(MethodInfo)).ShouldBeNull();
 
     [Fact]
     public void Method_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(MethodInfoFormatter.Instance, new MethodInfo("Convert", new TypeInfo { Name = "Converter" }, [new TypeInfo { Name = "T" }], [new TypeInfo { Name = "String" }], new TypeInfo { Name = "Boolean" }) { IsStatic = true });
+        var result = FormatterTestHelper.RoundTrip(new MethodInfo("Convert", new TypeInfo { Name = "Converter" }, [new TypeInfo { Name = "T" }], [new TypeInfo { Name = "String" }], new TypeInfo { Name = "Boolean" }) { IsStatic = true });
 
         result.Name.ShouldBe("Convert");
         result.IsStatic.ShouldBe(true);
@@ -26,7 +25,7 @@ public class When_using_method_info_formatter
     [Fact]
     public void Null_type_lists_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(MethodInfoFormatter.Instance, new MethodInfo { Name = "M" });
+        var result = FormatterTestHelper.RoundTrip(new MethodInfo { Name = "M" });
 
         result.GenericArgumentTypes.ShouldBeNull();
         result.ParameterTypes.ShouldBeNull();

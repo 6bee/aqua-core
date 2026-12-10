@@ -3,18 +3,17 @@
 namespace Aqua.MessagePack.Tests.Formatters;
 
 using Aqua.Dynamic;
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
 
 public class When_using_dynamic_object_formatter
 {
     [Fact]
-    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(DynamicObjectFormatter.Instance, default(DynamicObject)).ShouldBeNull();
+    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(default(DynamicObject)).ShouldBeNull();
 
     [Fact]
     public void Null_properties_should_preserve_is_null()
     {
-        var result = FormatterTestHelper.RoundTrip(DynamicObjectFormatter.Instance, new DynamicObject((PropertySet)null));
+        var result = FormatterTestHelper.RoundTrip(new DynamicObject((PropertySet)null));
 
         result.IsNull.ShouldBeTrue();
         result.Properties.ShouldBeNull();
@@ -25,7 +24,7 @@ public class When_using_dynamic_object_formatter
     {
         var value = new DynamicObject(typeof(string), new PropertySet([("Length", (object)4)]));
 
-        var result = FormatterTestHelper.RoundTrip(DynamicObjectFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip(value);
 
         result.Type.Name.ShouldBe("String");
         result.Get<int>("Length").ShouldBe(4);
@@ -38,7 +37,7 @@ public class When_using_dynamic_object_formatter
         var value = new DynamicObject(type, new PropertySet([("Type", (object)type)]));
         var options = FormatterTestHelper.Options(ReferenceHandler.Preserve);
 
-        var result = FormatterTestHelper.RoundTrip(DynamicObjectFormatter.Instance, value, options);
+        var result = FormatterTestHelper.RoundTrip(value, options);
 
         result.Type.ShouldBeSameAs(result.Get<TypeInfo>("Type"));
     }

@@ -128,8 +128,8 @@ public sealed partial class TypeEmitter
         // define type
         var type = _module.DefineType(fullName, TypeAttributes.Public | TypeAttributes.AutoClass | TypeAttributes.AnsiClass | TypeAttributes.BeforeFieldInit | TypeAttributes.Sealed, typeof(object));
 
-        type.SetCustomAttribute(new CustomAttributeBuilder(_emittedTypeAttributeConstructorInfo, Array.Empty<object>()));
-        type.SetCustomAttribute(new CustomAttributeBuilder(_compilerGeneratedAttributeConstructorInfo, Array.Empty<object>()));
+        type.SetCustomAttribute(new CustomAttributeBuilder(_emittedTypeAttributeConstructorInfo, []));
+        type.SetCustomAttribute(new CustomAttributeBuilder(_compilerGeneratedAttributeConstructorInfo, []));
 
         // define fields
         var fields = propertyInfos
@@ -183,8 +183,8 @@ public sealed partial class TypeEmitter
         // define type
         var type = _module.DefineType(fullName, TypeAttributes.Public | TypeAttributes.AutoClass | TypeAttributes.AnsiClass | TypeAttributes.BeforeFieldInit | TypeAttributes.Sealed, typeof(object));
 
-        type.SetCustomAttribute(new CustomAttributeBuilder(_emittedTypeAttributeConstructorInfo, Array.Empty<object>()));
-        type.SetCustomAttribute(new CustomAttributeBuilder(_compilerGeneratedAttributeConstructorInfo, Array.Empty<object>()));
+        type.SetCustomAttribute(new CustomAttributeBuilder(_emittedTypeAttributeConstructorInfo, []));
+        type.SetCustomAttribute(new CustomAttributeBuilder(_compilerGeneratedAttributeConstructorInfo, []));
 
         // define generic parameters
         var genericTypeParameterNames = propertyNames.Select(static (_, i) => $"T{i}").ToArray();

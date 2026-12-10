@@ -150,7 +150,7 @@ public class When_replacing_a_null_immutable_list_with_an_empty_immutable_list
         ImmutableList<int> source = null;
 
         source.AsEmptyIfNull(ImmutableList.Create<int>).ShouldBeOfType<ImmutableList<int>>().ShouldBeEmpty();
-        source.AsEmptyIfNull(static () => ImmutableList<int>.Empty).ShouldBeOfType<ImmutableList<int>>().ShouldBeEmpty();
+        source.AsEmptyIfNull(static () => []).ShouldBeOfType<ImmutableList<int>>().ShouldBeEmpty();
         source.AsEmptyIfNull(static () => []).ShouldBeOfType<ImmutableList<int>>().ShouldBeEmpty();
     }
 }
@@ -176,7 +176,7 @@ public class When_replacing_a_null_immutable_dictionary_with_an_empty_immutable_
         ImmutableDictionary<int, string> source = null;
 
         source.AsEmptyIfNull(ImmutableDictionary.Create<int, string>).ShouldBeOfType<ImmutableDictionary<int, string>>().ShouldBeEmpty();
-        source.AsEmptyIfNull(static () => ImmutableDictionary<int, string>.Empty).ShouldBeOfType<ImmutableDictionary<int, string>>().ShouldBeEmpty();
+        source.AsEmptyIfNull(static () => []).ShouldBeOfType<ImmutableDictionary<int, string>>().ShouldBeEmpty();
     }
 }
 

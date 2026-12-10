@@ -3,11 +3,8 @@
 namespace Aqua.MessagePack.Tests.Formatters;
 
 using Aqua.Dynamic;
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
-using global::MessagePack;
 using System.Collections;
-using System.Buffers;
 using System.Numerics;
 
 public class When_using_aqua_value_formatter
@@ -49,7 +46,7 @@ public class When_using_aqua_value_formatter
     [Fact]
     public void Null_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, default(object));
+        var result = FormatterTestHelper.RoundTrip<object>(default(object));
 
         result.ShouldBeNull();
     }
@@ -59,7 +56,7 @@ public class When_using_aqua_value_formatter
     [InlineData("aqua")]
     public void String_should_round_trip(string value)
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip<object>(value);
 
         result.ShouldBe(value);
     }
@@ -68,7 +65,7 @@ public class When_using_aqua_value_formatter
     [MemberData(nameof(ScalarValues))]
     public void Scalar_should_round_trip(object value)
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip(value);
 
         result.ShouldBe(value);
         result.GetType().ShouldBe(value.GetType());
@@ -77,14 +74,12 @@ public class When_using_aqua_value_formatter
     [Fact]
     public void Null_string_payload_should_deserialize_as_null()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
+        using var writer = new MessagePackWriter();
         writer.WriteArrayHeader(2);
-        writer.Write((byte)2);
+        writer.WriteByte(2);
         writer.WriteNil();
-        writer.Flush();
 
-        var result = FormatterTestHelper.Decode(AquaValueFormatter.Instance, buffer.WrittenSpan.ToArray());
+        var result = FormatterTestHelper.Decode<object>(writer.ToArray());
 
         result.ShouldBeNull();
     }
@@ -92,7 +87,7 @@ public class When_using_aqua_value_formatter
     [Fact]
     public void Packed_primitive_array_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, new[] { 1, 2, 3 });
+        var result = FormatterTestHelper.RoundTrip<object>(new[] { 1, 2, 3 });
 
         result.ShouldBeOfType<int[]>();
         ((int[])result).ShouldBe([1, 2, 3]);
@@ -101,7 +96,7 @@ public class When_using_aqua_value_formatter
     [Fact]
     public void Null_bearing_array_should_round_trip_as_collection()
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, new string[] { "a", null, "b" });
+        var result = FormatterTestHelper.RoundTrip<object>(new string[] { "a", null, "b" });
 
         result.ShouldBeOfType<object[]>();
         ((object[])result).ShouldBe(["a", null, "b"]);
@@ -110,7 +105,7 @@ public class When_using_aqua_value_formatter
     [Fact]
     public void Enumerable_should_round_trip_as_collection()
     {
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, (IEnumerable)new ArrayList { "a", 1 });
+        var result = FormatterTestHelper.RoundTrip<object>((IEnumerable)new ArrayList { "a", 1 });
 
         result.ShouldBeOfType<object[]>();
         ((object[])result).ShouldBe(["a", 1]);
@@ -121,7 +116,7 @@ public class When_using_aqua_value_formatter
     {
         var value = new DynamicObject(new[] { ("Name", (object)"aqua") });
 
-        var result = FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, value);
+        var result = FormatterTestHelper.RoundTrip<object>(value);
 
         result.ShouldBeOfType<DynamicObject>();
         ((DynamicObject)result).Get<string>("Name").ShouldBe("aqua");
@@ -133,25 +128,27 @@ public class When_using_aqua_value_formatter
         var type = new TypeInfo(typeof(string), false, false);
         var field = new FieldInfo("Length", type);
 
-        FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, type).ShouldBeOfType<TypeInfo>();
-        FormatterTestHelper.RoundTrip(AquaValueFormatter.Instance, field).ShouldBeOfType<FieldInfo>();
+        FormatterTestHelper.RoundTrip<object>(type).ShouldBeOfType<TypeInfo>();
+        FormatterTestHelper.RoundTrip<object>(field).ShouldBeOfType<FieldInfo>();
     }
 
     [Fact]
     public void Unsupported_scalar_should_throw()
     {
-        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Encode(AquaValueFormatter.Instance, new Version(1, 2)));
+        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Encode<object>(new Version(1, 2)));
     }
 
     [Fact]
     public void Unknown_tag_should_throw()
     {
-        var buffer = new ArrayBufferWriter<byte>();
-        var writer = new MessagePackWriter(buffer);
-        writer.WriteArrayHeader(1);
-        writer.Write((byte)255);
-        writer.Flush();
+        byte[] data;
+        using (var writer = new MessagePackWriter())
+        {
+            writer.WriteArrayHeader(1);
+            writer.WriteByte(255);
+            data = writer.ToArray();
+        }
 
-        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode(AquaValueFormatter.Instance, buffer.WrittenSpan.ToArray()));
+        Should.Throw<MessagePackSerializationException>(() => FormatterTestHelper.Decode<object>(data));
     }
 }

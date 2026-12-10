@@ -3,7 +3,6 @@
 namespace Aqua.Protobuf.Tests.Mappers.DynamicObjectMapper;
 
 using Aqua.Dynamic;
-using Aqua.Protobuf.Mappers;
 using Aqua.TypeSystem;
 
 public sealed class When_mapping_dynamic_object

@@ -2,18 +2,17 @@
 
 namespace Aqua.MessagePack.Tests.Formatters;
 
-using Aqua.MessagePack.Formatters;
 using Aqua.TypeSystem;
 
 public class When_using_constructor_info_formatter
 {
     [Fact]
-    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(ConstructorInfoFormatter.Instance, default(ConstructorInfo)).ShouldBeNull();
+    public void Null_should_round_trip() => FormatterTestHelper.RoundTrip(default(ConstructorInfo)).ShouldBeNull();
 
     [Fact]
     public void Constructor_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(ConstructorInfoFormatter.Instance, new ConstructorInfo
+        var result = FormatterTestHelper.RoundTrip(new ConstructorInfo
         {
             Name = ".ctor",
             DeclaringType = new TypeInfo { Name = "Container" },
@@ -32,7 +31,7 @@ public class When_using_constructor_info_formatter
     [Fact]
     public void Null_type_lists_should_round_trip()
     {
-        var result = FormatterTestHelper.RoundTrip(ConstructorInfoFormatter.Instance, new ConstructorInfo { Name = ".ctor" });
+        var result = FormatterTestHelper.RoundTrip(new ConstructorInfo { Name = ".ctor" });
 
         result.GenericArgumentTypes.ShouldBeNull();
         result.ParameterTypes.ShouldBeNull();

@@ -8,59 +8,64 @@ namespace Aqua.MessagePack.Formatters;
 /// <remarks>
 /// Encodes as a MessagePack array of <see cref="Property"/> values. A <see langword="null"/>
 /// property set is written as <c>nil</c>.
+/// <para>
+/// Obtain instances through the resolver (via <see cref="AquaFormatterFactory"/>); the resolver
+/// calls <see cref="Initialize"/> before first use.
+/// </para>
 /// </remarks>
-internal sealed class PropertySetFormatter : IMessagePackFormatter<PropertySet?>
+public sealed partial class PropertySetFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, PropertySet?>
 {
-    /// <summary>
-    /// Gets the singleton instance of the <see cref="PropertySetFormatter"/>.
-    /// </summary>
-    public static readonly PropertySetFormatter Instance = new();
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, Property?> _propertyFormatter = null!;
 
     /// <inheritdoc/>
-    public void Serialize(ref MessagePackWriter writer, PropertySet? value, MessagePackSerializerOptions options)
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _propertyFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, Property?>();
+
+    /// <inheritdoc/>
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, PropertySet? value)
     {
         if (value is null)
         {
-            writer.WriteNil();
+            buffer.WriteNil();
             return;
         }
 
-        writer.WriteArrayHeader(value.Count);
-
+        state.Enter();
+        buffer.WriteArrayHeader(value.Count);
         foreach (var property in value)
         {
-            PropertyFormatter.Instance.Serialize(ref writer, property, options);
+            _propertyFormatter.Serialize(ref buffer, ref state, property);
         }
+
+        state.Exit();
     }
 
     /// <inheritdoc/>
-    public PropertySet? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref PropertySet? value)
     {
-        if (reader.TryReadNil())
+        if (buffer.TryReadNil())
         {
-            return null;
+            value = null;
+            return;
         }
 
-        options.Security.DepthStep(ref reader);
-        try
-        {
-            var count = reader.ReadArrayHeader();
+        state.Enter();
+        var count = buffer.ReadArrayHeader(ref state);
 
-            var properties = new List<Property>(count);
-            for (var i = 0; i < count; i++)
+        var properties = new List<Property>(count);
+        for (var i = 0; i < count; i++)
+        {
+            Property? property = null;
+            _propertyFormatter.Deserialize(ref buffer, ref state, ref property);
+            if (property is not null)
             {
-                var property = PropertyFormatter.Instance.Deserialize(ref reader, options);
-                if (property is not null)
-                {
-                    properties.Add(property);
-                }
+                properties.Add(property);
             }
+        }
 
-            return new(properties);
-        }
-        finally
-        {
-            reader.Depth--;
-        }
+        state.Exit();
+
+        value = [.. properties];
     }
 }

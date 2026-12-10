@@ -3,22 +3,21 @@
 namespace Aqua.MessagePack.Tests.ReferenceTracker;
 
 using Aqua.Dynamic;
-using Aqua.MessagePack;
-using global::MessagePack;
-using System.IO;
 
 public class When_using_reference_handler
 {
     private static T Clone<T>(T graph, ReferenceHandler referenceHandler)
     {
-        var options = MessagePackSerializerOptions.Standard
-            .ConfigureAqua()
-            .With(referenceHandler);
+        var options = referenceHandler switch
+        {
+            ReferenceHandler.Preserve => AquaMessagePack.Preserve,
+            ReferenceHandler.IgnoreCycles => AquaMessagePack.IgnoreCycles,
+            _ => AquaMessagePack.Unspecified,
+        };
 
-        using var stream = new MemoryStream();
-        MessagePackSerializer.Serialize(stream, graph, options);
-        stream.Position = 0;
-        return MessagePackSerializer.Deserialize<T>(stream, options);
+        var data = MessagePackSerializer.Serialize(graph, options);
+
+        return MessagePackSerializer.Deserialize<T>(data, options);
     }
 
     // -------------------------------------------------------------------------
@@ -148,9 +147,8 @@ public class When_using_reference_handler
         obj0.Next = obj1;
         obj1.Next = obj0;
 
-        // MessagePack wraps serializer exceptions in MessagePackSerializationException;
-        // the root cause is the InvalidOperationException from cycle detection.
+        // v4 reports cycles as depth exhaustion; the exception is thrown directly, so the message references MaxDepth
         var ex = Should.Throw<MessagePackSerializationException>(() => Clone((DynamicObject)obj0, ReferenceHandler.Unspecified));
-        ex.GetBaseException().Message.ShouldContain("cycle");
+        ex.Message.ShouldContain("MaxDepth");
     }
 }

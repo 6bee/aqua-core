@@ -3,7 +3,6 @@
 namespace Aqua.MessagePack.Formatters;
 
 using Aqua.TypeExtensions;
-using Aqua.TypeSystem;
 
 /// <summary>
 /// MessagePack formatter for <see cref="MemberInfo"/> (discriminated union).
@@ -12,45 +11,67 @@ using Aqua.TypeSystem;
 /// Null is encoded as nil. Otherwise encodes as a 2-element array <c>[kind_byte, payload]</c>
 /// where <c>kind_byte</c> is a <see cref="MemberKind"/> discriminator and <c>payload</c> is
 /// delegated to the matching concrete formatter.
+/// <para>
+/// Obtain instances through the resolver (via <see cref="AquaFormatterFactory"/>); the resolver
+/// calls <see cref="Initialize"/> before first use.
+/// </para>
 /// </remarks>
-public sealed class MemberInfoFormatter : IMessagePackFormatter<MemberInfo?>
+public sealed partial class MemberInfoFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, MemberInfo?>
 {
-    /// <summary>
-    /// Gets the singleton instance of the <see cref="MemberInfoFormatter"/>.
-    /// </summary>
-    public static readonly MemberInfoFormatter Instance = new();
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, PropertyInfo?> _propertyInfoFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, FieldInfo?> _fieldInfoFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, MethodInfo?> _methodInfoFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, ConstructorInfo?> _constructorInfoFormatter = null!;
 
     /// <inheritdoc/>
-    public void Serialize(ref MessagePackWriter writer, MemberInfo? value, MessagePackSerializerOptions options)
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+        _propertyInfoFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, PropertyInfo?>();
+        _fieldInfoFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, FieldInfo?>();
+        _methodInfoFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, MethodInfo?>();
+        _constructorInfoFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, ConstructorInfo?>();
+    }
+
+    /// <inheritdoc/>
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, MemberInfo? value)
     {
         switch (value)
         {
             case null:
-                writer.WriteNil();
+                buffer.WriteNil();
                 return;
 
             case PropertyInfo propertyInfo:
-                writer.WriteArrayHeader(2);
-                writer.Write((byte)MemberKind.Property);
-                PropertyInfoFormatter.Instance.Serialize(ref writer, propertyInfo, options);
+                state.Enter();
+                buffer.WriteArrayHeader(2);
+                buffer.WriteByte((byte)MemberKind.Property);
+                _propertyInfoFormatter.Serialize(ref buffer, ref state, propertyInfo);
+                state.Exit();
                 return;
 
             case FieldInfo fieldInfo:
-                writer.WriteArrayHeader(2);
-                writer.Write((byte)MemberKind.Field);
-                FieldInfoFormatter.Instance.Serialize(ref writer, fieldInfo, options);
+                state.Enter();
+                buffer.WriteArrayHeader(2);
+                buffer.WriteByte((byte)MemberKind.Field);
+                _fieldInfoFormatter.Serialize(ref buffer, ref state, fieldInfo);
+                state.Exit();
                 return;
 
             case MethodInfo methodInfo:
-                writer.WriteArrayHeader(2);
-                writer.Write((byte)MemberKind.Method);
-                MethodInfoFormatter.Instance.Serialize(ref writer, methodInfo, options);
+                state.Enter();
+                buffer.WriteArrayHeader(2);
+                buffer.WriteByte((byte)MemberKind.Method);
+                _methodInfoFormatter.Serialize(ref buffer, ref state, methodInfo);
+                state.Exit();
                 return;
 
             case ConstructorInfo constructorInfo:
-                writer.WriteArrayHeader(2);
-                writer.Write((byte)MemberKind.Constructor);
-                ConstructorInfoFormatter.Instance.Serialize(ref writer, constructorInfo, options);
+                state.Enter();
+                buffer.WriteArrayHeader(2);
+                buffer.WriteByte((byte)MemberKind.Constructor);
+                _constructorInfoFormatter.Serialize(ref buffer, ref state, constructorInfo);
+                state.Exit();
                 return;
 
             default:
@@ -59,43 +80,45 @@ public sealed class MemberInfoFormatter : IMessagePackFormatter<MemberInfo?>
     }
 
     /// <inheritdoc/>
-    public MemberInfo? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref MemberInfo? value)
     {
-        if (reader.TryReadNil())
+        if (buffer.TryReadNil())
         {
-            return null;
+            value = null;
+            return;
         }
 
-        options.Security.DepthStep(ref reader);
-        try
+        state.Enter();
+        var count = buffer.ReadArrayHeader(ref state);
+        if (count < 1)
         {
-            var count = reader.ReadArrayHeader();
-            if (count < 1)
-            {
-                throw new MessagePackSerializationException("Expected at least 1 element for MemberInfo discriminator.");
-            }
+            throw new MessagePackSerializationException("Expected at least 1 element for MemberInfo discriminator.");
+        }
 
-            var kind = (MemberKind)reader.ReadByte();
+        var kind = (MemberKind)buffer.ReadByte();
+        MemberInfo? result = kind switch
+        {
+            MemberKind.Property => ReadValue(_propertyInfoFormatter, ref buffer, ref state),
+            MemberKind.Field => ReadValue(_fieldInfoFormatter, ref buffer, ref state),
+            MemberKind.Method => ReadValue(_methodInfoFormatter, ref buffer, ref state),
+            MemberKind.Constructor => ReadValue(_constructorInfoFormatter, ref buffer, ref state),
+            _ => throw new MessagePackSerializationException($"Unknown MemberInfo kind '{kind}'."),
+        };
 
-            MemberInfo? result = kind switch
-            {
-                MemberKind.Property => PropertyInfoFormatter.Instance.Deserialize(ref reader, options),
-                MemberKind.Field => FieldInfoFormatter.Instance.Deserialize(ref reader, options),
-                MemberKind.Method => MethodInfoFormatter.Instance.Deserialize(ref reader, options),
-                MemberKind.Constructor => ConstructorInfoFormatter.Instance.Deserialize(ref reader, options),
-                _ => throw new MessagePackSerializationException($"Unknown MemberInfo kind '{kind}'."),
-            };
+        for (var i = 2; i < count; i++)
+        {
+            buffer.Skip();
+        }
 
-            for (var i = 2; i < count; i++)
-            {
-                reader.Skip();
-            }
+        state.Exit();
 
+        value = result;
+
+        static T ReadValue<T>(IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> formatter, ref TReadBuffer buffer, ref DeserializeState state)
+        {
+            T result = default!;
+            formatter.Deserialize(ref buffer, ref state, ref result);
             return result;
-        }
-        finally
-        {
-            reader.Depth--;
         }
     }
 

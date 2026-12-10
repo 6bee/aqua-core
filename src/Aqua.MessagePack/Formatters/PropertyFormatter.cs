@@ -7,61 +7,70 @@ namespace Aqua.MessagePack.Formatters;
 /// </summary>
 /// <remarks>
 /// Encodes as a fixed-length array <c>[Name, Value]</c>, where <c>Value</c> is written via the
-/// Aqua leaf-value union (see <see cref="AquaValueFormatter"/>).
+/// Aqua leaf-value union (see <see cref="AquaValueFormatter{TWriteBuffer, TReadBuffer}"/>).
+/// <para>
+/// Obtain instances through the resolver (via <see cref="AquaFormatterFactory"/>); the resolver
+/// calls <see cref="Initialize"/> before first use.
+/// </para>
 /// </remarks>
-internal sealed class PropertyFormatter : IMessagePackFormatter<Property?>
+public sealed partial class PropertyFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Property?>
 {
-    /// <summary>
-    /// Gets the singleton instance of the <see cref="PropertyFormatter"/>.
-    /// </summary>
-    public static readonly PropertyFormatter Instance = new();
-
     private const int FieldCount = 2;
 
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, object?> _valueFormatter = null!;
+
     /// <inheritdoc/>
-    public void Serialize(ref MessagePackWriter writer, Property? value, MessagePackSerializerOptions options)
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _valueFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, object?>();
+
+    /// <inheritdoc/>
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Property? value)
     {
         if (value is null)
         {
-            writer.WriteNil();
+            buffer.WriteNil();
             return;
         }
 
-        writer.WriteArrayHeader(FieldCount);
-        writer.Write(value.Name);
-        var valueFormatter = options.Resolver.GetFormatterWithVerify<object?>();
-        valueFormatter.Serialize(ref writer, value.Value, options);
+        state.Enter();
+        buffer.WriteArrayHeader(FieldCount);
+        buffer.WriteString(value.Name);
+        _valueFormatter.Serialize(ref buffer, ref state, value.Value);
+        state.Exit();
     }
 
     /// <inheritdoc/>
-    public Property? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Property? value)
     {
-        if (reader.TryReadNil())
+        if (buffer.TryReadNil())
         {
-            return null;
+            value = null;
+            return;
         }
 
-        options.Security.DepthStep(ref reader);
-        try
-        {
-            var count = reader.ReadArrayHeader();
-            var name = count > 0 ? reader.ReadString() : null;
-            object? value = null;
-            if (count > 1)
-            {
-                value = options.Resolver.GetFormatterWithVerify<object?>().Deserialize(ref reader, options);
-            }
+        state.Enter();
+        var count = buffer.ReadArrayHeader(ref state);
 
-            for (var i = FieldCount; i < count; i++)
-            {
-                reader.Skip();
-            }
-
-            return new Property(name!, value);
-        }
-        finally
+        string? name = null;
+        if (count > 0)
         {
-            reader.Depth--;
+            name = buffer.ReadString();
         }
+
+        object? propertyValue = null;
+        if (count > 1)
+        {
+            _valueFormatter.Deserialize(ref buffer, ref state, ref propertyValue);
+        }
+
+        for (var i = FieldCount; i < count; i++)
+        {
+            buffer.Skip();
+        }
+
+        state.Exit();
+
+        value = new Property(name!, propertyValue);
     }
 }
