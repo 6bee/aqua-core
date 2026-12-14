@@ -1,7 +1,5 @@
 # aqua-core
 
-> „Be water, my friend“ – Bruce Lee
-
 [![GitHub license][lic-badge]][lic-link]
 [![Github Workflow][pub-badge]][pub-link]
 
@@ -16,22 +14,53 @@
 | `aqua-core-messagepack`     | [![NuGet Badge][21]][22] | [![MyGet Pre Release][23]][24] |
 | `aqua-core-protobuf`        | [![NuGet Badge][25]][26] | [![MyGet Pre Release][27]][28] |
 
-Transform any object-graph into a dynamic, _composed dictionaries_ like structure, holding serializable values and type information.
+## Overview
+
+> „Be water, my friend“ – Bruce Lee
+
+Transform any object graph into a dynamic, _composed, dictionary-like_ structure, holding serializable values and type information.
 
 Aqua-core provides a number of serializable classes:
 
-- `DynamicObject`
-- `TypeInfo`
-- `FieldInfo`
-- `PropertyInfo`
-- `MethodInfo`
-- `ConstructorInfo`
+- `Aqua.Dynamic.DynamicObject`
+- `Aqua.Dynamic.Property`
+- `Aqua.Dynamic.PropertySet`
+- `Aqua.TypeSystem.TypeInfo`
+- `Aqua.TypeSystem.FieldInfo`
+- `Aqua.TypeSystem.PropertyInfo`
+- `Aqua.TypeSystem.MethodInfo`
+- `Aqua.TypeSystem.ConstructorInfo`
 
-Any object graph may be translated into a `DynamicObject` structure and back to it's original type using `DynamicObjectMapper`.
+Any object graph may be translated into a `DynamicObject` structure and back to its original type using `DynamicObjectMapper`. Since the original type is embedded as `TypeInfo`, it can even be resolved — or emitted at runtime — on a machine that does not load it yet.
+
+### Target frameworks
+
+- netstandard2.0
+- netstandard2.1
+- net10.0
+- net11.0
+
+### Serialization support
+
+Serialization support for _System.Text.Json_ (via `JsonSerializerOptions.ConfigureAqua()`), _XmlSerializer_, _DataContractSerializer_, _NetDataContractSerializer_ and _BinaryFormatter_ (.NET Framework only) is included in the main package. Support for _Newtonsoft.Json_, _MessagePack_ and _Google.Protobuf_ can be added via the corresponding dedicated packages:
+
+| package                     | project readme                                                           |
+| ---                         | ---                                                                      |
+| `aqua-core`                 | [src/Aqua/README.md](src/Aqua/README.md)                                 |
+| `aqua-core-newtonsoft-json` | [src/Aqua.Newtonsoft.Json/README.md](src/Aqua.Newtonsoft.Json/README.md) |
+| `aqua-core-messagepack`     | [src/Aqua.MessagePack/README.md](src/Aqua.MessagePack/README.md)         |
+| `aqua-core-protobuf`        | [src/Aqua.Protobuf/README.md](src/Aqua.Protobuf/README.md)               |
+
+### Key features
+
+- Bidirectional object graph mapping with cyclic reference handling
+- Runtime type resolution and emission (`TypeResolver`, `TypeEmitter`)
+- Known types registry for short type keys and restricted deserialization (`KnownTypesRegistry`)
+- Opt-in deserialization type safety (`TypeSafety.AllowList`)
 
 ## Sample
 
-Mapping an object graph into a `DynamicObject` and then back to it's original type
+Mapping an object graph into a `DynamicObject` and then back to its original type
 
 ```C#
 Blog blog = new Blog
@@ -44,7 +73,7 @@ Blog blog = new Blog
         {
             Title = "Announcing .NET Core 1.0",
             Date = new DateTime(2016, 6, 27),
-            Author = "rlander"
+            Author = "rlander",
             Text =
                 """
                 We are excited to announce the release of .NET Core 1.0, ASP.NET Core 1.0 and
